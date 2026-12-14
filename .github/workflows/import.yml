@@ -1,0 +1,26 @@
+name: Import source
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    if: "!contains(github.event.head_commit.message, 'Import KARAOKEGO source')"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download source
+        run: curl -fsSL --retry 5 --retry-delay 5 -o /tmp/src.tar.gz "https://w4-frxg-anonymous-8081.exp.direct/karaokego-source.tar.gz"
+      - name: Extract
+        run: tar -xzf /tmp/src.tar.gz -C .
+      - name: Commit
+        run: |
+          git config user.name "KARAOKEGO Dev"
+          git config user.email "dev@karaokego.app"
+          git add -A
+          git commit -m "Import KARAOKEGO source (phases 1-3)"
+          git push
