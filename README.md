@@ -12,14 +12,14 @@ files that the user imports from the device.
 
 ## Status
 
-Phase 1 (foundation), Phase 2 (UI/UX and navigation) and Phase 3 (LRCLIB search) are complete. Later phases are not implemented yet.
+Phase 1 (foundation), Phase 2 (UI/UX and navigation), Phase 3 (LRCLIB search) and Phase 4 (LRC parser and lyrics engine) are complete. Later phases are not implemented yet.
 
 | Phase | Scope | State |
 | --- | --- | --- |
 | 1 | Foundation, navigation, design tokens | Done |
 | 2 | UI/UX, all screens | Done |
 | 3 | LRCLIB service | Done |
-| 4 | LRC parser and lyrics engine | Not started |
+| 4 | LRC parser and lyrics engine | Done |
 | 5 | Audio engine and import | Not started |
 | 6 | SQLite library, playlists, history | Not started |
 | 7 | Full-screen karaoke, queue, mini player | Not started |
@@ -68,7 +68,7 @@ src/
     search-results.tsx results list, loading and empty states
     song.tsx           song details
     player.tsx         music player
-    karaoke.tsx        full-screen karaoke
+    karaoke.tsx        full-screen karaoke with timed lyrics
     favorites.tsx      favorites list
     recently-played.tsx playback history
   components/
@@ -77,6 +77,11 @@ src/
     ui/                buttons, cards, inputs, chips, list rows,
                        progress bar, skeleton, headers, empty states
   features/
+    lyrics/            LRC display, sync engine, playback seam
+      KaraokeLyrics.tsx lyrics list, auto-scroll, return-to-current
+      sync.ts          active line search, offset, progress (pure)
+      useLyricsSync.ts memoized active line hook
+      playback.ts      Phase 5 position seam
     search/            search screen, result list, song card, search hook
     song/              song details hook
   services/
@@ -86,7 +91,9 @@ src/
   store/               preferences and favorites (AsyncStorage)
   theme/               colors, gradients, spacing, type scale, motion
   types/song.ts        LRCLIB record and song types
+  types/lyrics.ts      parsed lyric and metadata types
   utils/format.ts      duration and text helpers
+  utils/lrcParser.ts   LRC parser, plain parser, document builder
 ```
 
 ## LRCLIB integration (Phase 3)
@@ -101,6 +108,52 @@ src/
   old request, and skips a query it already sent.
 - Search history and favorites are saved in AsyncStorage. Only song metadata is
   saved, never lyrics text or audio.
+
+## Lyrics engine (Phase 4)
+
+- `parseLrc()` reads `[mm:ss]`, `[mm:ss.xx]` and `[mm:ss:xx]` timestamps, many
+timestamps on one line, `[ti:]`, `[ar:]`, `[al:]`, `[by:]`, `[offset:]`,
+empty lines, duplicate times, untimed lines and broken timestamps. It sorts by
+time and never throws. A positive `[offset:]` moves the lyrics earlier.
+- `parseLyrics()` prefers synchronized text with usable timestamps. A record
+with plain text only gets `kind: 'plain'`, and the karaoke screen says that the
+timing is not available. No lyrics get invented.
+- `findActiveLineIndex()` is the sync engine. It is a pure binary search over
+the parsed lines and the position in milliseconds. It returns `-1` before the
+first line and keeps the last line to the end of the song. There is no timer
+anywhere in the engine.
+- The Settings sync offset follows the stepper labels: "+" moves the lyrics
+later and "−" moves them earlier. `applySyncOffset()` turns that setting into
+the position the engine reads. An `[offset:]` tag inside an LRC file keeps the
+LRC rule instead: a positive value moves the lyrics earlier.
+- The karaoke screen loads the song by id from LRCLIB, parses the lyrics, and
+shows the active line in yellow, past lines in muted gray and next lines in
+light gray. It scrolls to the active line. A manual drag or wheel scroll stops
+the follow and shows a **Back to current line** button.
+- A lyric row has one fixed height and shows up to three wrapped lines. A much
+longer line ends with an ellipsis. The fixed height keeps the scroll offset
+exact on long files.
+- Lyrics size, sync offset and Reduce motion come from the saved Settings.
+
+### Phase 5 seam
+
+`src/features/lyrics/playback.ts` holds `usePlaybackPosition()`. In Phase 4 it
+returns `{ positionMs: 0, source: 'none' }`, so nothing pretends to play.
+Phase 5 replaces the body with the expo-audio player status:
+
+```ts
+const status = useAudioPlayerStatus(player);
+return {
+  positionMs: status.currentTime * 1000,
+  durationMs: status.duration ? status.duration * 1000 : null,
+  isPlaying: status.playing,
+  source: 'expo-audio',
+};
+```
+
+The karaoke screen passes `positionMs` to `<KaraokeLyrics>`, which calls
+`useActiveLyricIndex(lines, positionMs, syncOffsetSeconds)`. Only the real
+player may move that number.
 
 ## Screens in Phase 2
 
@@ -131,10 +184,11 @@ npx eas-cli build --platform android --profile production # AAB for Play Store
 ## Known limits
 
 - No Android device, Java JDK or Android SDK in the build environment, so the
-  app is verified by typecheck, lint, expo-doctor and an Android bundle export
-  only. It was not launched on a phone here.
-- Playback, lyrics display with timing, playlists, import and playback history
-  come in later phases. Their controls stay off, so no control pretends to work.
+  app is verified by typecheck, lint, expo-doctor, the Jest suites and an
+  Android bundle export only. It was not launched on a phone here.
+- Lyrics display with timing works from a supplied position, but no audio is
+  connected yet. The play, skip and progress controls stay off until Phase 5.
+  Playlists, import and playback history come in later phases.
 - The v1 `/api/search` answer includes full lyrics text, so a search downloads
   more data than the list shows (up to about 350 KB). The beta v2 search is
   lighter, but it is not in this phase.
