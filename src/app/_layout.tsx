@@ -32,6 +32,7 @@ export default function RootLayout() {
                 <Stack.Screen name="karaoke" options={{ animation: 'fade' }} />
                 <Stack.Screen name="favorites" />
                 <Stack.Screen name="recently-played" />
+                <Stack.Screen name="audio-test" />
                 <Stack.Screen name="+not-found" />
               </Stack>
             </SafeAreaProvider>

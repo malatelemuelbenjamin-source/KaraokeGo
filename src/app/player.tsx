@@ -314,6 +314,14 @@ export default function PlayerScreen() {
               disabled={!hasTrack}
               accessibilityHint="Opens the full-screen lyrics"
             />
+            <Button
+              label="Audio test"
+              icon="pulse-outline"
+              variant="ghost"
+              size="sm"
+              onPress={() => router.push('/audio-test')}
+              accessibilityHint="Opens a screen that tests one audio file"
+            />
           </View>
 
           <Text style={styles.footnote}>

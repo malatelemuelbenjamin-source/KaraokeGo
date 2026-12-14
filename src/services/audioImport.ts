@@ -101,6 +101,10 @@ export async function importAudioFile(): Promise<ImportResult> {
       storedSize = destination.size ?? fileSize;
     }
 
+    if (storedSize !== null && storedSize <= 0) {
+      return { status: 'error', message: 'The copied audio file is empty. Try another file.' };
+    }
+
     const names = readNameFromFileName(fileName);
     const song: ImportedSong = {
       id,

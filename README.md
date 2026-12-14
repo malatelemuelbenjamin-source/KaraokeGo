@@ -168,6 +168,37 @@ exact on long files.
 - Background playback stays off in this phase. Expo Go does not include the
   media foreground service; the config plugin value is documented below.
 
+### Audio test screen
+
+Open **Player → Audio test**, or go to `/audio-test`.
+
+1. Tap **Select audio file** and choose one MP3 from the phone.
+2. The screen shows the file name, size and URI.
+3. Tap **Play**. The status card must show `Loaded true`, `Playing true` and a
+   moving position.
+4. Use **Pause**, **Stop**, **-10 s** and **+10 s**.
+5. If the position moves but you hear nothing, check the phone media volume
+   with the phone volume buttons. The app volume is a separate value; the
+   screen has a **Player volume 100%** button.
+
+The screen prints the native error text when the player reports one.
+
+### Why playback can look silent
+
+- The phone media volume is 0. The progress bar moves, but the speaker is off.
+- Android refuses audio focus for a moment, for example while a call or another
+  player holds it. The app retries once without audio focus after two seconds.
+- The app volume was saved at 0%. Set it back to 100% in the player.
+- The file is not real audio, or its codec is not supported. The status card
+  shows the error and the duration stays unknown.
+
+### Expo Go and development builds
+
+`expo-audio` is included in Expo Go for SDK 58, so local playback needs no
+development build. Only background playback and lock-screen controls need one:
+set `enableBackgroundPlayback` to `true` in `app.json`, then run
+`npx expo run:android` or `eas build --profile development`.
+
 The karaoke screen passes the player position to `<KaraokeLyrics>`, which calls
 `useActiveLyricIndex(lines, positionMs, syncOffsetSeconds)`. Only the real
 player may move that number.

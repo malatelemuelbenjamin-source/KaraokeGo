@@ -4,6 +4,9 @@
  * expo-audio owns the clock. No timer advances the lyrics: screens read the
  * player status from here, and the status comes from the native player.
  */
+/* The expo-audio player is a native controller, not React state. Calling its
+ * methods and syncing our state from its status is the intended use. */
+/* eslint-disable react-hooks/immutability, react-hooks/set-state-in-effect */
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import {
   createContext,
@@ -93,7 +96,7 @@ function toMs(seconds: number | undefined | null): number {
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const { songs, ready, refresh } = useLibrary();
-  const player = useAudioPlayer(null, { updateInterval: 250 });
+  const player = useAudioPlayer(null, { updateInterval: 250, keepAudioSessionActive: true });
   const status = useAudioPlayerStatus(player);
 
   const [queue, setQueue] = useState<Queue>(EMPTY_QUEUE);
@@ -101,6 +104,34 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [rate, setRateState] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
+  const volumeRef = useRef(1);
+
+  /**
+   * Start playback. If Android refuses audio focus, the first request can be
+   * delayed. After two seconds with no sound, retry once without focus.
+   */
+  const startPlayback = useCallback(() => {
+    try {
+      player.volume = volumeRef.current;
+      player.play();
+    } catch (playError) {
+      setError(playError instanceof Error ? playError.message : 'Playback could not start.');
+      return;
+    }
+    setTimeout(() => {
+      const current = statusRef.current;
+      if (current.playing || current.error || current.currentTime > 0 || focusFallbackRef.current) {
+        return;
+      }
+      focusFallbackRef.current = true;
+      console.warn('[karaokego] No audio after 2 s. Retrying without audio focus.');
+      setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: false, interruptionMode: 'mixWithOthers' })
+        .then(() => {
+          player.play();
+        })
+        .catch(() => undefined);
+    }, 2000);
+  }, [player]);
 
   /** seekTo returns void on some platforms, so wrap it safely. */
   const seekSafely = useCallback(
@@ -113,6 +144,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     },
     [player],
   );
+
+  const statusRef = useRef(status);
+  const focusFallbackRef = useRef(false);
 
   /** Songs already finished in a shuffle pass, used by repeat off. */
   const playedInShuffleRef = useRef<Set<string>>(new Set());
@@ -128,7 +162,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     queueRef.current = queue;
     songsRef.current = songs;
-  }, [queue, songs]);
+    statusRef.current = status;
+    volumeRef.current = volume;
+  }, [queue, songs, status, volume]);
 
   const currentSong = useMemo(() => {
     const id = currentSongId(queue);
@@ -241,14 +277,34 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       player.replace({ uri: currentSong.fileUri });
       if (autoplayRef.current) {
         autoplayRef.current = false;
-        player.play();
+        // play() sets "play when ready"; startPlayback also retries a slow start.
+        startPlayback();
       }
     } catch (loadError) {
       const message =
         loadError instanceof Error ? loadError.message : 'This audio file could not be loaded.';
       setTimeout(() => setError(message), 0);
     }
-  }, [currentSong, player]);
+  }, [currentSong, player, startPlayback]);
+
+  // Re-apply our settings after a source change.
+  useEffect(() => {
+    if (!status.isLoaded) {
+      return;
+    }
+    player.volume = volume;
+    player.setPlaybackRate(rate);
+  }, [player, rate, status.isLoaded, volume]);
+
+  // Show a native playback error instead of a silent player.
+  useEffect(() => {
+    if (!status.error) {
+      return;
+    }
+    const message = status.error;
+    const timer = setTimeout(() => setError(message), 0);
+    return () => clearTimeout(timer);
+  }, [status.error]);
 
   // Persist settings and the queue.
   useEffect(() => {
@@ -403,9 +459,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (status.playing) {
       player.pause();
     } else {
-      player.play();
+      startPlayback();
     }
-  }, [currentSong, ended, player, seekSafely, status.didJustFinish, status.playing]);
+  }, [currentSong, ended, player, seekSafely, startPlayback, status.didJustFinish, status.isLoaded, status.playing]);
 
   const stop = useCallback(() => {
     player.pause();
@@ -487,7 +543,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       const clamped = Math.min(Math.max(value, 0), 1);
       setVolumeState(clamped);
       // expo-audio exposes volume as a writable property on the player.
-      // eslint-disable-next-line react-hooks/immutability
       player.volume = clamped;
     },
     [player],
