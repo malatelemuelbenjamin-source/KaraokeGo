@@ -114,6 +114,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [player],
   );
 
+  /** Songs already finished in a shuffle pass, used by repeat off. */
+  const playedInShuffleRef = useRef<Set<string>>(new Set());
   const autoplayRef = useRef(false);
   const loadedSongIdRef = useRef<string | null>(null);
   const recordedForRef = useRef<string | null>(null);
@@ -201,6 +203,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }, 0);
     return () => clearTimeout(timer);
   }, [ready, songs]);
+
+  // A new shuffle pass starts when shuffle, repeat or the queue changes.
+  useEffect(() => {
+    const id = currentSongId(queueRef.current);
+    playedInShuffleRef.current = new Set(id ? [id] : []);
+    // Reset only when the shuffle pass changes, not on every track change.
+  }, [queue.shuffle, queue.repeat, queue.ids]);
 
   // Load the current song into the native player.
   useEffect(() => {
@@ -295,6 +304,24 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const goNext = useCallback(
     (auto = false) => {
       const activeQueue = queueRef.current;
+
+      // Shuffle with repeat off plays every queued song once, then stops.
+      if (auto && activeQueue.shuffle && activeQueue.repeat === 'off') {
+        const playingId = currentSongId(activeQueue);
+        if (playingId) {
+          playedInShuffleRef.current.add(playingId);
+        }
+        const remaining = activeQueue.ids.filter((id) => !playedInShuffleRef.current.has(id));
+        if (remaining.length === 0) {
+          setEnded(true);
+          player.pause();
+          return;
+        }
+        const nextId = remaining[Math.floor(Math.random() * remaining.length)];
+        playQueueIndex(activeQueue.ids.indexOf(nextId));
+        return;
+      }
+
       const position = nextIndex(activeQueue, { auto });
       if (position < 0) {
         if (!auto) {

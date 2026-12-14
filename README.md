@@ -149,7 +149,8 @@ exact on long files.
   position; there is no timer in the app as a playback clock.
 - Controls: play, pause, resume, stop, seek by tapping the bar, seek ±10 s,
   previous and next track, volume, speed (0.75–1.5×), repeat off/one/all and
-  shuffle. End of a track moves the queue by the repeat mode.
+  shuffle. End of a track moves the queue by the repeat mode. With shuffle and
+  repeat off, each queued song plays once and then the player stops.
 - Import: the Android document picker returns one audio file. The app accepts
   MP3, M4A, AAC, WAV, OGG, OPUS and FLAC up to 250 MB, copies the file into the
   app document directory, and saves the path and metadata in SQLite. A second
