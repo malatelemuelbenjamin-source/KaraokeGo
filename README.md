@@ -12,7 +12,7 @@ files that the user imports from the device.
 
 ## Status
 
-Phase 1 (foundation), Phase 2 (UI/UX and navigation), Phase 3 (LRCLIB search) and Phase 4 (LRC parser and lyrics engine) are complete. Later phases are not implemented yet.
+Phase 1 (foundation), Phase 2 (UI/UX and navigation), Phase 3 (LRCLIB search), Phase 4 (LRC parser and lyrics engine) and Phase 5 (playback engine, local import, queue) are complete. Later phases are not implemented yet.
 
 | Phase | Scope | State |
 | --- | --- | --- |
@@ -20,8 +20,8 @@ Phase 1 (foundation), Phase 2 (UI/UX and navigation), Phase 3 (LRCLIB search) an
 | 2 | UI/UX, all screens | Done |
 | 3 | LRCLIB service | Done |
 | 4 | LRC parser and lyrics engine | Done |
-| 5 | Audio engine and import | Not started |
-| 6 | SQLite library, playlists, history | Not started |
+| 5 | Audio engine, local import, queue | Done |
+| 6 | Playlists, history screens | Not started |
 | 7 | Full-screen karaoke, queue, mini player | Not started |
 | 8 | Tests and fixes | Not started |
 | 9 | Release build | Not started |
@@ -81,14 +81,21 @@ src/
       KaraokeLyrics.tsx lyrics list, auto-scroll, return-to-current
       sync.ts          active line search, offset, progress (pure)
       useLyricsSync.ts memoized active line hook
-      playback.ts      Phase 5 position seam
+      useTrackLyrics.ts exact LRCLIB match for a local file
+      playback.ts      real player position (expo-audio)
+    player/            playback engine and queue
+      PlayerProvider.tsx expo-audio player, controls, repeat, shuffle
+      queue.ts         queue rules (pure, tested)
     search/            search screen, result list, song card, search hook
     song/              song details hook
   services/
     lrclib.ts          LRCLIB client: /api/search, /api/get, /api/get/{id}
     searchHistory.ts   search history in AsyncStorage
+    audioImport.ts     document picker, file checks, copy into app storage
+    audioSources.ts    online provider seam (no provider configured)
+    database.ts        SQLite: songs, play events, playlist tables, preferences
     __tests__/         Jest tests for the LRCLIB client
-  store/               preferences and favorites (AsyncStorage)
+  store/               preferences and favorites (AsyncStorage), library (SQLite)
   theme/               colors, gradients, spacing, type scale, motion
   types/song.ts        LRCLIB record and song types
   types/lyrics.ts      parsed lyric and metadata types
@@ -135,23 +142,32 @@ longer line ends with an ellipsis. The fixed height keeps the scroll offset
 exact on long files.
 - Lyrics size, sync offset and Reduce motion come from the saved Settings.
 
-### Phase 5 seam
+## Playback engine (Phase 5)
 
-`src/features/lyrics/playback.ts` holds `usePlaybackPosition()`. In Phase 4 it
-returns `{ positionMs: 0, source: 'none' }`, so nothing pretends to play.
-Phase 5 replaces the body with the expo-audio player status:
+- `expo-audio` plays the audio. `PlayerProvider` holds one native player and a
+  status subscription that updates every 250 ms. The lyric engine reads that
+  position; there is no timer in the app as a playback clock.
+- Controls: play, pause, resume, stop, seek by tapping the bar, seek ±10 s,
+  previous and next track, volume, speed (0.75–1.5×), repeat off/one/all and
+  shuffle. End of a track moves the queue by the repeat mode.
+- Import: the Android document picker returns one audio file. The app accepts
+  MP3, M4A, AAC, WAV, OGG, OPUS and FLAC up to 250 MB, copies the file into the
+  app document directory, and saves the path and metadata in SQLite. A second
+  import of the same name and size is refused.
+- The library marks a song whose file is gone and keeps the record until the
+  user removes it. Play counts and history come only from real play events.
+- A local file has no LRCLIB id. The karaoke screen searches LRCLIB by its title
+  and artist and accepts only an exact name match. It shows "No lyrics
+  available" when there is no match; it never shows the words of another song.
+- Playback preferences (volume, speed, repeat, shuffle, queue) are saved in the
+  `player_state` table of `karaokego.db` and restored on the next start.
+- Online streaming has a provider interface in `services/audioSources.ts`. No
+  provider is configured, so online playback is off and local files work as
+  they are.
+- Background playback stays off in this phase. Expo Go does not include the
+  media foreground service; the config plugin value is documented below.
 
-```ts
-const status = useAudioPlayerStatus(player);
-return {
-  positionMs: status.currentTime * 1000,
-  durationMs: status.duration ? status.duration * 1000 : null,
-  isPlaying: status.playing,
-  source: 'expo-audio',
-};
-```
-
-The karaoke screen passes `positionMs` to `<KaraokeLyrics>`, which calls
+The karaoke screen passes the player position to `<KaraokeLyrics>`, which calls
 `useActiveLyricIndex(lines, positionMs, syncOffsetSeconds)`. Only the real
 player may move that number.
 
@@ -181,14 +197,44 @@ npx eas-cli build --platform android --profile production # AAB for Play Store
 
 `eas.json` does not exist yet. It is added in Phase 9.
 
+## Test the player on Android
+
+1. `npm install`, then `npx expo start`.
+2. Open the QR code in Expo Go on the phone.
+3. Open **Library** and tap **Import**. Choose an MP3 from the phone.
+   Name it `Artist - Title.mp3` so the title and artist are read.
+4. The song appears with its size. Tap it to open the player.
+5. Check play, pause, resume, stop, both ±10 s buttons, a tap on the
+   progress bar, volume, speed, previous and next.
+6. Add a second song with the + button on its row. Check the queue, remove an
+   item, then turn on shuffle and repeat.
+7. Open **Karaoke mode**. The lyric line must move with the audio, hold when
+   paused, and jump with a seek. A file with no exact LRCLIB match shows
+   **No lyrics available**.
+8. Close the app completely and open it again. The imported songs, the queue
+   and the volume, speed, repeat and shuffle settings come back.
+9. Rename or delete the audio file with a file manager. The library marks the
+   song **Audio file missing**.
+
+Background playback is off in this phase. To try it later, set
+`enableBackgroundPlayback` to `true` in the `expo-audio` plugin, build a
+development build, and enable lock-screen controls.
+
 ## Known limits
 
 - No Android device, Java JDK or Android SDK in the build environment, so the
   app is verified by typecheck, lint, expo-doctor, the Jest suites and an
   Android bundle export only. It was not launched on a phone here.
-- Lyrics display with timing works from a supplied position, but no audio is
-  connected yet. The play, skip and progress controls stay off until Phase 5.
-  Playlists, import and playback history come in later phases.
+- Audio playback, import and the queue are built, but no Android device was
+  available here. Playback was checked in the web preview only, so real phone
+  playback and background audio are not verified.
+- The web preview has no SQLite. It falls back to memory storage, so imported
+  songs last only for the page session there. A phone build uses
+  `karaokego.db`.
+- Background playback and lock-screen controls need a development build. Set
+  `enableBackgroundPlayback` to `true` in the `expo-audio` plugin and turn on
+  `shouldPlayInBackground` with `setActiveForLockScreen` when Phase 7 adds it.
+- Playlists exist as tables only. Playlist editing is Phase 6.
 - The v1 `/api/search` answer includes full lyrics text, so a search downloads
   more data than the list shows (up to about 350 KB). The beta v2 search is
   lighter, but it is not in this phase.

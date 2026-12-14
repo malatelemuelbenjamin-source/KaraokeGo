@@ -102,7 +102,7 @@ export default function HomeScreen() {
           </View>
           <View style={styles.importText}>
             <Text style={styles.importTitle}>Add your own audio files</Text>
-            <Text style={styles.importSubtitle}>Import music from this device. Playback starts in Phase 5.</Text>
+            <Text style={styles.importSubtitle}>Import music from this device and play it with synced lyrics.</Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
         </Pressable>

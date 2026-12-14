@@ -3,7 +3,9 @@ import { StatusBar } from 'expo-status-bar';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { PlayerProvider } from '@/features/player/PlayerProvider';
 import { FavoritesProvider } from '@/store/favorites';
+import { LibraryProvider } from '@/store/library';
 import { PreferencesProvider } from '@/store/preferences';
 import { colors, radius, spacing } from '@/theme';
 
@@ -11,26 +13,30 @@ export default function RootLayout() {
   return (
     <PreferencesProvider>
       <FavoritesProvider>
-        <SafeAreaProvider>
-          <StatusBar style="light" />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: colors.background },
-              animation: 'slide_from_right',
-            }}
-          >
-            <Stack.Screen name="index" options={{ animation: 'fade' }} />
-            <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
-            <Stack.Screen name="search-results" />
-            <Stack.Screen name="song" />
-            <Stack.Screen name="player" options={{ animation: 'slide_from_bottom' }} />
-            <Stack.Screen name="karaoke" options={{ animation: 'fade' }} />
-            <Stack.Screen name="favorites" />
-            <Stack.Screen name="recently-played" />
-            <Stack.Screen name="+not-found" />
-          </Stack>
-        </SafeAreaProvider>
+        <LibraryProvider>
+          <PlayerProvider>
+            <SafeAreaProvider>
+              <StatusBar style="light" />
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.background },
+                  animation: 'slide_from_right',
+                }}
+              >
+                <Stack.Screen name="index" options={{ animation: 'fade' }} />
+                <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+                <Stack.Screen name="search-results" />
+                <Stack.Screen name="song" />
+                <Stack.Screen name="player" options={{ animation: 'slide_from_bottom' }} />
+                <Stack.Screen name="karaoke" options={{ animation: 'fade' }} />
+                <Stack.Screen name="favorites" />
+                <Stack.Screen name="recently-played" />
+                <Stack.Screen name="+not-found" />
+              </Stack>
+            </SafeAreaProvider>
+          </PlayerProvider>
+        </LibraryProvider>
       </FavoritesProvider>
     </PreferencesProvider>
   );

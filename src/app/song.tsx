@@ -147,7 +147,7 @@ export default function SongDetailsScreen() {
           </View>
 
           <Text style={styles.footnote}>
-            Lyrics from LRCLIB. Karaoke mode shows the timed lines. Audio comes in Phase 5.
+            Lyrics from LRCLIB. Karaoke mode shows the timed lines. Play your own audio file in the player.
           </Text>
         </View>
       ) : null}

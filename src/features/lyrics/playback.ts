@@ -1,30 +1,13 @@
 /**
- * The playback position seam for Phase 5.
+ * The playback position for the lyric engine.
  *
- * Phase 4 has no audio. The karaoke screen asks this module for a position,
- * and the position is `0` from the source `none`, so no line pretends to play.
- *
- * PHASE 5: replace the body of `usePlaybackPosition` with the real player.
- * With expo-audio:
- *
- * ```ts
- * import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
- * const player = useAudioPlayer(source);
- * const status = useAudioPlayerStatus(player);
- * return {
- *   positionMs: status.currentTime * 1000,   // seconds -> milliseconds
- *   durationMs: status.duration ? status.duration * 1000 : null,
- *   isPlaying: status.playing,
- *   source: 'expo-audio',
- * };
- * ```
- *
- * Then pass `positionMs` to `<KaraokeLyrics positionMs={positionMs} ... />`
- * or to `useActiveLyricIndex(lines, positionMs, syncOffsetSeconds)`.
- * Update only while the player runs: the lyric engine must not invent a clock.
+ * The value comes from the real expo-audio player through `PlayerProvider`.
+ * No timer runs here, so a paused song keeps its line and a seek moves the
+ * lyrics at once.
  */
+import { usePlayer } from '@/features/player/PlayerProvider';
 
-/** A playback snapshot. `source: 'none'` means that no audio is connected. */
+/** A playback snapshot. `source: 'none'` means that no audio is loaded. */
 export type PlaybackSnapshot = {
   /** Position of the audio file in milliseconds. */
   positionMs: number;
@@ -42,10 +25,17 @@ export const IDLE_PLAYBACK: PlaybackSnapshot = {
   source: 'none',
 };
 
-/**
- * Phase 4: no audio is connected. The value stays still on purpose.
- * Phase 5: return the state of the expo-audio player, as shown above.
- */
 export function usePlaybackPosition(): PlaybackSnapshot {
-  return IDLE_PLAYBACK;
+  const player = usePlayer();
+
+  if (!player.hasTrack) {
+    return IDLE_PLAYBACK;
+  }
+
+  return {
+    positionMs: player.positionMs,
+    durationMs: player.durationMs,
+    isPlaying: player.isPlaying,
+    source: 'expo-audio',
+  };
 }
