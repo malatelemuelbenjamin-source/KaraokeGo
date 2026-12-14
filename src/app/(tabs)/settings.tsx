@@ -88,7 +88,7 @@ export default function SettingsScreen() {
               <IconButton icon="add" accessibilityLabel="Move lyrics later" size={40} disabled={offsetSteps >= 20} onPress={() => changeOffset(1)} />
             </View>
           </View>
-          <Text style={styles.hint}>The offset applies when synchronized lyrics arrive in Phase 4.</Text>
+          <Text style={styles.hint}>Applies to synchronized lyrics in karaoke mode.</Text>
         </Card>
 
         <SectionHeader title="Audio" />
@@ -127,7 +127,7 @@ export default function SettingsScreen() {
           <View style={styles.divider} />
           <ListRow icon="phone-portrait-outline" title="Android package" value="com.karaokego.app" />
           <View style={styles.divider} />
-          <ListRow icon="construct-outline" title="Build stage" value="Phase 2 of 9" />
+          <ListRow icon="construct-outline" title="Build stage" value="Phase 4 of 9" />
         </Card>
 
         <View style={styles.footer}>
@@ -136,8 +136,8 @@ export default function SettingsScreen() {
         </View>
 
         <Text style={styles.credit}>
-          KARAOKEGO is a local karaoke player. Lyrics come from the public LRCLIB catalog when the service is
-          connected in Phase 3.
+          KARAOKEGO is a local karaoke player. Lyrics come from the public LRCLIB catalog. The lyrics engine
+          follows the playback position that Phase 5 will supply.
         </Text>
       </FadeIn>
     </Screen>
